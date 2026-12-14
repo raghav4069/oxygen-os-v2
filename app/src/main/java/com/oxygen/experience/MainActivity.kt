@@ -9,7 +9,6 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,7 +83,7 @@ private fun OxygenApp() {
         Box(Modifier.fillMaxSize().background(
             Brush.linearGradient(listOf(Color(0xFF111827), Color(0xFF252C3D), Color(0xFF11131C)))
         )) {
-            AnimatedContent(targetState = page, transitionSpec = { spring() }, label = "pages") { target ->
+            AnimatedContent(targetState = page, label = "pages") { target ->
                 when (target) {
                     "settings" -> SettingsPage(onBack = { page = "home" }, onAppLock = { page = "applock" })
                     "applock" -> AppLockPage(onBack = { page = "settings" })
