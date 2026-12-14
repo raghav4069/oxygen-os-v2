@@ -237,7 +237,7 @@ private fun AppDrawer(
         }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("App drawer", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
-                Text("\${filtered.size} apps", color = Muted, fontSize = 11.sp)
+                Text("${filtered.size} apps", color = Muted, fontSize = 11.sp)
             }
             IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = Color.White) }
         }
