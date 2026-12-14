@@ -8,6 +8,13 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -30,6 +37,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +76,15 @@ private fun OxygenApp() {
     var apps by remember { mutableStateOf(emptyList<LaunchApp>()) }
     var selected by remember { mutableStateOf<LaunchApp?>(null) }
     var page by remember { mutableStateOf("home") }
+    var drawerOpen by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = drawerOpen || page != "home" || selected != null) {
+        when {
+            selected != null -> selected = null
+            drawerOpen -> drawerOpen = false
+            else -> page = "home"
+        }
+    }
 
     LaunchedEffect(Unit) {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -84,7 +102,16 @@ private fun OxygenApp() {
         background = Ink, surface = Glass, primary = Accent,
         onBackground = Color.White, onSurface = Color.White
     )) {
-        Box(Modifier.fillMaxSize().background(
+        Box(Modifier.fillMaxSize().pointerInput(drawerOpen, page) {
+            if (page == "home") {
+                var drag = 0f
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, amount -> drag += amount; change.consume() },
+                    onDragEnd = { if (!drawerOpen && drag < -55f) drawerOpen = true else if (drawerOpen && drag > 55f) drawerOpen = false; drag = 0f },
+                    onDragCancel = { drag = 0f }
+                )
+            }
+        }.background(
             Brush.linearGradient(listOf(Color(0xFF111827), Color(0xFF252C3D), Color(0xFF11131C)))
         )) {
             AnimatedContent(targetState = page, label = "pages") { target ->
@@ -96,12 +123,28 @@ private fun OxygenApp() {
                         apps = apps,
                         onLongPress = { selected = it },
                         onSettings = { page = "settings" },
+                        onOpenDrawer = { drawerOpen = true },
                         onOpen = { app ->
                             val launch = pm.getLaunchIntentForPackage(app.packageName)
                             if (launch != null) context.startActivity(launch)
                         }
                     )
                 }
+            }
+            AnimatedVisibility(
+                visible = drawerOpen && page == "home",
+                enter = fadeIn(tween(140)) + slideInVertically(initialOffsetY = { it / 5 }, animationSpec = tween(220)),
+                exit = fadeOut(tween(120)) + slideOutVertically(targetOffsetY = { it / 5 }, animationSpec = tween(180))
+            ) {
+                AppDrawer(
+                    apps = apps,
+                    onClose = { drawerOpen = false },
+                    onOpen = { app ->
+                        drawerOpen = false
+                        pm.getLaunchIntentForPackage(app.packageName)?.let(context::startActivity)
+                    },
+                    onLongPress = { selected = it; drawerOpen = false }
+                )
             }
             selected?.let { app ->
                 if (page == "home") {
@@ -126,9 +169,9 @@ private fun HomePage(
     apps: List<LaunchApp>,
     onLongPress: (LaunchApp) -> Unit,
     onSettings: () -> Unit,
+    onOpenDrawer: () -> Unit,
     onOpen: (LaunchApp) -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
     var currentTime by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -136,55 +179,19 @@ private fun HomePage(
             delay(30_000)
         }
     }
-    val filtered = apps.filter { it.label.contains(query, ignoreCase = true) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 22.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(currentTime), fontSize = 54.sp, fontWeight = FontWeight.Light, color = Color.White)
-                Text(SimpleDateFormat("EEEE  •  dd MMMM", Locale.getDefault()).format(currentTime).uppercase(Locale.getDefault()), fontSize = 11.sp, letterSpacing = 2.sp, color = Muted)
-            }
-            IconButton(onClick = onSettings) {
-                Icon(Icons.Default.Settings, null, tint = Color.White)
-            }
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.End) {
+            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, null, tint = Color.White) }
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.weight(1f))
+        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(currentTime), fontSize = 66.sp, fontWeight = FontWeight.Light, color = Color.White)
+        Text(SimpleDateFormat("EEEE  •  dd MMMM", Locale.getDefault()).format(currentTime).uppercase(Locale.getDefault()), fontSize = 11.sp, letterSpacing = 2.sp, color = Muted)
+        Spacer(Modifier.height(32.dp))
         Text("Oxygen Experience", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-        Spacer(Modifier.height(14.dp))
-        OutlinedTextField(
-            value = query, onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search apps", color = Muted) },
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = Muted) },
-            singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = Color(0x55343D50),
-                focusedContainerColor = Color(0x77343D50),
-                unfocusedBorderColor = GlassLine,
-                focusedBorderColor = Accent,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White
-            )
-        )
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("All apps", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("${filtered.size} apps", color = Muted, fontSize = 12.sp)
-        }
-        Spacer(Modifier.height(10.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(filtered, key = { it.packageName }) { app ->
-                AppIcon(app, onClick = { onOpen(app) }, onLongPress = { onLongPress(app) })
-            }
-        }
+        Text("A calmer space for your apps", fontSize = 12.sp, color = Muted)
+        Spacer(Modifier.weight(1f))
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp))
+            Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(28.dp))
                 .background(Brush.horizontalGradient(listOf(Color(0x883E485B), Color(0x66434D62), Color(0x883E485B))))
                 .padding(horizontal = 14.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -199,7 +206,63 @@ private fun HomePage(
             Icon(Icons.Default.CameraAlt, "Camera", tint = Color.White, modifier = Modifier.size(25.dp).clickable {
                 apps.firstOrNull { it.label.contains("camera", true) }?.let(onOpen)
             })
-            Icon(Icons.Default.Settings, "Settings", tint = Color.White, modifier = Modifier.size(25.dp).clickable { onSettings() })
+            Icon(Icons.Default.GridView, "Apps", tint = Color.White, modifier = Modifier.size(25.dp).clickable { onOpenDrawer() })
+        }
+        Row(Modifier.fillMaxWidth().clickable { onOpenDrawer() }.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.KeyboardArrowUp, null, tint = Muted)
+            Spacer(Modifier.width(6.dp))
+            Text("Swipe up to open apps", color = Muted, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun AppDrawer(
+    apps: List<LaunchApp>,
+    onClose: () -> Unit,
+    onOpen: (LaunchApp) -> Unit,
+    onLongPress: (LaunchApp) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = apps.filter { it.label.contains(query, ignoreCase = true) }.sortedBy { it.label.lowercase(Locale.getDefault()) }
+    Column(Modifier.fillMaxSize().background(Color(0xF2131722)).statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("App drawer", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                Text("\${filtered.size} apps", color = Muted, fontSize = 11.sp)
+            }
+            IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = Color.White) }
+        }
+        Spacer(Modifier.height(14.dp))
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search all apps", color = Muted) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Muted) },
+            singleLine = true, shape = RoundedCornerShape(22.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = Color(0x55343D50), focusedContainerColor = Color(0x77343D50),
+                unfocusedBorderColor = GlassLine, focusedBorderColor = Accent,
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White
+            )
+        )
+        Spacer(Modifier.height(14.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(4),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(filtered, key = { it.packageName }) { app ->
+                AppIcon(app, onClick = { onOpen(app) }, onLongPress = { onLongPress(app) })
+            }
+        }
+        Row(Modifier.fillMaxWidth().clickable { onClose() }.padding(8.dp), horizontalArrangement = Arrangement.Center) {
+            Icon(Icons.Default.KeyboardArrowDown, null, tint = Muted)
+            Spacer(Modifier.width(5.dp))
+            Text("Swipe down to close", color = Muted, fontSize = 11.sp)
         }
     }
 }
