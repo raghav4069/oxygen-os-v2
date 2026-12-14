@@ -103,7 +103,7 @@ private fun OxygenApp() {
         onBackground = Color.White, onSurface = Color.White
     )) {
         Box(Modifier.fillMaxSize().pointerInput(drawerOpen, page) {
-            if (page == "home") {
+            if (page == "home" && !drawerOpen) {
                 var drag = 0f
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, amount -> drag += amount; change.consume() },
@@ -227,7 +227,14 @@ private fun AppDrawer(
     var query by remember { mutableStateOf("") }
     val filtered = apps.filter { it.label.contains(query, ignoreCase = true) }.sortedBy { it.label.lowercase(Locale.getDefault()) }
     Column(Modifier.fillMaxSize().background(Color(0xF2131722)).statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().pointerInput(Unit) {
+            var drag = 0f
+            detectVerticalDragGestures(
+                onVerticalDrag = { change, amount -> drag += amount; change.consume() },
+                onDragEnd = { if (drag > 35f) onClose(); drag = 0f },
+                onDragCancel = { drag = 0f }
+            )
+        }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("App drawer", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
                 Text("\${filtered.size} apps", color = Muted, fontSize = 11.sp)
