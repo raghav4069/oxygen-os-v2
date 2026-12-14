@@ -38,6 +38,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val Ink = Color(0xFF10131B)
 private val Muted = Color(0xFF9AA4B5)
@@ -125,12 +129,19 @@ private fun HomePage(
     onOpen: (LaunchApp) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var currentTime by remember { mutableStateOf(Date()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentTime = Date()
+            delay(30_000)
+        }
+    }
     val filtered = apps.filter { it.label.contains(query, ignoreCase = true) }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 22.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text("10:08", fontSize = 54.sp, fontWeight = FontWeight.Light, color = Color.White)
-                Text("MONDAY  •  DECEMBER 14", fontSize = 11.sp, letterSpacing = 2.sp, color = Muted)
+                Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(currentTime), fontSize = 54.sp, fontWeight = FontWeight.Light, color = Color.White)
+                Text(SimpleDateFormat("EEEE  •  dd MMMM", Locale.getDefault()).format(currentTime).uppercase(Locale.getDefault()), fontSize = 11.sp, letterSpacing = 2.sp, color = Muted)
             }
             IconButton(onClick = onSettings) {
                 Icon(Icons.Default.Settings, null, tint = Color.White)
@@ -174,13 +185,21 @@ private fun HomePage(
         }
         Row(
             Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp))
-                .background(Color(0x66333B4C)).padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+                .background(Brush.horizontalGradient(listOf(Color(0x883E485B), Color(0x66434D62), Color(0x883E485B))))
+                .padding(horizontal = 14.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Phone, null, tint = Color.White)
-            Icon(Icons.Default.Message, null, tint = Color.White)
-            Icon(Icons.Default.CameraAlt, null, tint = Color.White)
-            Icon(Icons.Default.Settings, null, tint = Color.White, modifier = Modifier.clickable { onSettings() })
+            Icon(Icons.Default.Phone, "Phone", tint = Color.White, modifier = Modifier.size(25.dp).clickable {
+                apps.firstOrNull { it.label.contains("phone", true) || it.label.contains("dialer", true) }?.let(onOpen)
+            })
+            Icon(Icons.Default.Message, "Messages", tint = Color.White, modifier = Modifier.size(25.dp).clickable {
+                apps.firstOrNull { it.label.contains("message", true) || it.label.contains("sms", true) }?.let(onOpen)
+            })
+            Icon(Icons.Default.CameraAlt, "Camera", tint = Color.White, modifier = Modifier.size(25.dp).clickable {
+                apps.firstOrNull { it.label.contains("camera", true) }?.let(onOpen)
+            })
+            Icon(Icons.Default.Settings, "Settings", tint = Color.White, modifier = Modifier.size(25.dp).clickable { onSettings() })
         }
     }
 }
